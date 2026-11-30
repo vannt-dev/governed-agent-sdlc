@@ -31,11 +31,11 @@ Changelog = "https://github.com/vannt-dev/governed-agent-sdlc/blob/main/CHANGELO
 [project.optional-dependencies]
 dev = [
   "build==1.6.1",
-  "coverage==7.17.3",
+  "coverage==7.17.5",
   "hatchling==1.33.0",
   "mypy==2.4.1",
   "playwright==1.65.2",
-  "PyYAML==6.0.3",
+  "PyYAML==6.0.4",
   "ruff==0.17.6",
   "twine==7.0.0",
 ]
