@@ -5,6 +5,8 @@ Versioning while its public interfaces remain alpha.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-07
+
 ### Upgrade notes
 
 - Run `agentkit upgrade` after upgrading the package to write `hooks/guard_host.py` and its entry
@@ -331,6 +333,7 @@ Versioning while its public interfaces remain alpha.
   deterministic safety hooks, cross-platform CI, GitHub Pages site, GitHub Release automation, and
   PyPI Trusted Publishing.
 
+[0.14.0]: https://github.com/vannt-dev/governed-agent-sdlc/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/vannt-dev/governed-agent-sdlc/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/vannt-dev/governed-agent-sdlc/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/vannt-dev/governed-agent-sdlc/compare/v0.10.0...v0.11.0
