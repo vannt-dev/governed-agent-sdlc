@@ -215,6 +215,11 @@ are restricted to Markdown files below the active project's `docs/agent/` direct
   `wget --post-file`, `scp`/`rsync` to another host, `Invoke-WebRequest -InFile`, and `nc`. Plain
   requests and downloads pass. See
   [what the egress guard refuses](adapters/claude-code/README.md#what-guard_egresspy-refuses).
+- Commands that take down the machine or shared infrastructure are refused unless listed in
+  `[host_commands] allowed`: `systemctl stop`/`disable`, `reboot`, `shutdown`, `docker system
+  prune`, `docker volume rm`, `kubectl delete`, `helm uninstall`, `terraform destroy`, `mkfs`,
+  `dd of=/dev/...`, `umount`, `Stop-Service`, `Restart-Computer`. Status checks pass. See
+  [what the host guard refuses](adapters/claude-code/README.md#what-guard_hostpy-refuses).
 - In Claude Code, a tool's output that looks like it holds a secret (a GitHub or cloud key, a
   bearer token, a private key) gets a warning next to it telling the agent not to repeat, store or
   send the value. The output itself is left as it is.

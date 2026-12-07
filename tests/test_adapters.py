@@ -82,6 +82,7 @@ class OpenCodeAdapterTests(unittest.TestCase):
             self.assertIn("guard_credentials.py", plugin)
             self.assertIn("guard_git.py", plugin)
             self.assertIn("guard_egress.py", plugin)
+            self.assertIn("guard_host.py", plugin)
             self.assertIn("uv", plugin)
             # no path of the machine that generated it
             self.assertNotIn(str(root), plugin)
@@ -177,6 +178,7 @@ class PiAdapterTests(unittest.TestCase):
             self.assertIn("guard_credentials.py", text)
             self.assertIn("guard_git.py", text)
             self.assertIn("guard_egress.py", text)
+            self.assertIn("guard_host.py", text)
             # no path of the machine that generated it
             self.assertNotIn(str(root), text)
             self.assertEqual([], generate_pi(root))
@@ -313,6 +315,7 @@ class AntigravityAdapterTests(unittest.TestCase):
             # for the interpreter to start, so the hook answers before it is cut off
             self.assertGreaterEqual(handler["timeout"], antigravity_hook.BUDGET_SECONDS + 10)
             # and the budget covers every guard a command is shown to, at its own limit
+            self.assertIn("guard_host.py", antigravity_hook.COMMAND_GUARDS)
             slowest = len(antigravity_hook.COMMAND_GUARDS) * antigravity_hook.GUARD_TIMEOUT_SECONDS
             self.assertGreaterEqual(antigravity_hook.BUDGET_SECONDS, slowest)
             self.assertTrue((root / ".agents" / "hooks" / "governed_guard.py").is_file())

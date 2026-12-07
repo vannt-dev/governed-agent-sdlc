@@ -3,6 +3,35 @@
 All notable changes to Governed Agent SDLC are documented here. The project follows Semantic
 Versioning while its public interfaces remain alpha.
 
+## [Unreleased]
+
+### Upgrade notes
+
+- Run `agentkit upgrade` after upgrading the package to write `hooks/guard_host.py` and its entry
+  in `.claude/settings.json`; the Codex hook is part of the package and changes with it. Commands
+  an agent ran before may now be refused when they stop a service, reboot the machine or wipe
+  shared state; list the ones a project wants in `[host_commands] allowed`.
+
+### Added
+
+- A host guard, `hooks/guard_host.py`, for Claude Code, Codex, OpenCode, Antigravity and Pi. It
+  refuses commands that stop or disable a system service (`systemctl stop`, `service ... stop`,
+  `Stop-Service`, `sc stop`, `net stop`), restart or power off the machine (`reboot`, `shutdown`,
+  `systemctl reboot`, `Restart-Computer`), remove running containers or container data
+  (`docker rm -f`, `docker system prune`, `docker volume rm`/`prune`), delete cluster resources
+  (`kubectl delete`/`drain`, `helm uninstall`), destroy infrastructure (`terraform destroy`), or
+  format, partition, overwrite or unmount a disk (`mkfs`, `wipefs -a`, `dd of=/dev/...`, `fdisk`,
+  `parted`, `diskpart`, `Format-Volume`, `umount`). Read-only use, `--dry-run` and `-WhatIf`
+  pass, and so does the command `ssh host ...` runs when it is harmless. See
+  [what the host guard refuses](adapters/claude-code/README.md#what-guard_hostpy-refuses).
+- `[host_commands] allowed` in the project manifest lists the commands a project does want an
+  agent to run, word by word with `*` and `?` wildcards; an entry of `*` alone is rejected.
+
+### Changed
+
+- The Antigravity hook gives each guard 5 seconds instead of 6, so the four command guards fit in
+  its 20-second budget.
+
 ## [0.13.0] - 2026-11-24
 
 ### Upgrade notes
