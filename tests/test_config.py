@@ -53,6 +53,36 @@ class EgressSettingsTests(unittest.TestCase):
                 self.load(extra)
 
 
+class HostCommandSettingsTests(unittest.TestCase):
+    def load(self, extra: str):
+        with tempfile.TemporaryDirectory() as temp:
+            (Path(temp) / "agentkit.toml").write_text(MANIFEST + extra, encoding="utf-8")
+            return load_config(Path(temp))
+
+    def test_no_table_allows_no_command(self) -> None:
+        self.assertEqual((), self.load("").host_commands_allowed)
+
+    def test_allowed_commands_are_read(self) -> None:
+        config = self.load(
+            '\n[host_commands]\nallowed = ["systemctl restart myapp", "kubectl * delete pod *"]\n'
+        )
+        self.assertEqual(
+            ("systemctl restart myapp", "kubectl * delete pod *"), config.host_commands_allowed
+        )
+
+    def test_invalid_settings_are_rejected(self) -> None:
+        for extra in (
+            "\nhost_commands = 1\n",
+            '\n[host_commands]\nallowed = "reboot"\n',
+            '\n[host_commands]\nallowed = [""]\n',
+            '\n[host_commands]\nallowed = ["*"]\n',
+            '\n[host_commands]\nallowed = ["reboot", "reboot"]\n',
+            '\n[host_commands]\ncommands = ["reboot"]\n',
+        ):
+            with self.subTest(extra=extra), self.assertRaises(ConfigError):
+                self.load(extra)
+
+
 class ConfigResourceTests(unittest.TestCase):
     def test_installed_resource_adapters_are_available_capabilities(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

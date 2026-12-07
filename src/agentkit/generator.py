@@ -36,7 +36,7 @@ ROLE_DESCRIPTIONS = {
 # and Task are the names older Claude Code versions use for multi-part edits and subagent spawns.
 CLAUDE_GUARDS = (
     ("Bash|PowerShell|Read|Glob|Grep", ("guard_credentials.py",)),
-    ("Bash|PowerShell", ("guard_git.py", "guard_egress.py")),
+    ("Bash|PowerShell", ("guard_git.py", "guard_egress.py", "guard_host.py")),
     ("Write|Edit|MultiEdit", ("guard_role_scope.py",)),
     ("Agent|Task", ("guard_role_gate.py",)),
 )

@@ -114,6 +114,17 @@
           "items": { "type": "string", "pattern": "^(?:\\*\\.)?[A-Za-z0-9_.:-]+$" }
         }
       }
+    },
+    "host_commands": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allowed": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "\\S" }
+        }
+      }
     }
   }
 }

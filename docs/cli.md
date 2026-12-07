@@ -122,6 +122,9 @@ max_attempts = 2                # after this many attempts require-remediation b
 [egress]                        # hosts commands may send local files or output to
 allowed_hosts = ["uploads.example.com", "*.internal.example.com"]  # `*.` = every host below
 
+[host_commands]                 # commands that stop, wipe or power off the host, allowed anyway
+allowed = ["systemctl restart myapp", "kubectl * delete pod *"]  # `*` word = any words
+
 [[policies]]                    # replaces the built-in defaults when present
 id = "auth-block"
 action = "block"                # continue | warn | block | require-human-approval | require-remediation
