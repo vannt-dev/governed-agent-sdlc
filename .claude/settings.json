@@ -30,6 +30,11 @@
             "type": "command",
             "command": "uv run --no-project python hooks/guard_egress.py",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "uv run --no-project python hooks/guard_host.py",
+            "timeout": 10
           }
         ]
       },

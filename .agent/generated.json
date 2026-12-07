@@ -26,8 +26,8 @@
       "agentkit": "0.8.0"
     },
     ".claude/settings.json": {
-      "sha256": "a775a40ed77d0830dd5f0ac1c01aa23431f2e62af763539d1e6029245555d0d7",
-      "agentkit": "0.12.0"
+      "sha256": "e42ff6f441a02f7a055bf9799928d2617e7472e746efd1cda975e3dc031a5fb3",
+      "agentkit": "0.13.0"
     },
     "hooks/command_line.py": {
       "sha256": "69d9a7fe698caa3e0f68171fb8bfd53be7aaaa5d922ab1da9371a5781fc36993",
@@ -48,6 +48,10 @@
     "hooks/guard_git.py": {
       "sha256": "3c330d38dc1571f69669591d0df0353465902f7956d38d36c08ef9cf7cd2e4e2",
       "agentkit": "0.12.0"
+    },
+    "hooks/guard_host.py": {
+      "sha256": "be0af4e76a5039ed6cdb72fe0ee4080f05a892240190f5a3e2f6e50aecd83876",
+      "agentkit": "0.13.0"
     },
     "hooks/guard_role_gate.py": {
       "sha256": "2b56b371bca1feb2eda0356b45d6f3e4f77b0c106c888b33c56ba087ebf6b844",

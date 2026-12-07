@@ -23,6 +23,7 @@ MANIFEST_FIELDS = {
     "policies",
     "remediation",
     "egress",
+    "host_commands",
 }
 # A host name, or `*.` and a name for every host below it; an IP address is taken as well.
 EGRESS_HOST = re.compile(r"^(?:\*\.)?[a-z0-9_-]+(?:\.[a-z0-9_-]+)*$", re.IGNORECASE)
@@ -64,6 +65,9 @@ class ProjectConfig:
     remediation: dict[str, Any] = field(default_factory=lambda: dict(REMEDIATION_DEFAULTS))
     # Hosts `hooks/guard_egress.py` lets a command send local files or output to.
     egress_allowed_hosts: tuple[str, ...] = ()
+    # Commands `hooks/guard_host.py` lets an agent run although they stop, wipe or power off
+    # something outside the project.
+    host_commands_allowed: tuple[str, ...] = ()
 
 
 def _ip_address(text: str) -> bool:
@@ -87,6 +91,22 @@ def _load_egress(raw: dict[str, Any]) -> tuple[str, ...]:
                 "uploads.example.com or *.example.com, without a scheme, port or path"
             )
     return hosts
+
+
+def _load_host_commands(raw: dict[str, Any]) -> tuple[str, ...]:
+    table = raw.get("host_commands", {})
+    if not isinstance(table, dict):
+        raise ConfigError("[host_commands] must be a table")
+    _reject_unknown_fields(table, {"allowed"}, "[host_commands]")
+    entries = _string_list(table.get("allowed", []), "[host_commands].allowed")
+    normalized = tuple(" ".join(entry.split()) for entry in entries)
+    for entry in normalized:
+        if all(word == "*" for word in entry.split()):
+            raise ConfigError(
+                f"[host_commands].allowed entry {entry!r} would allow every command; name the "
+                "command, such as systemctl restart myapp"
+            )
+    return normalized
 
 
 def _load_review_settings(
@@ -295,6 +315,7 @@ def load_config(root: Path | None = None) -> ProjectConfig:
         policies=policies,
         remediation=remediation,
         egress_allowed_hosts=_load_egress(raw),
+        host_commands_allowed=_load_host_commands(raw),
     )
 
 

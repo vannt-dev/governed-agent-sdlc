@@ -103,6 +103,7 @@ class GeneratorTests(unittest.TestCase):
             self.assertIn("guard_credentials.py", before["Bash|PowerShell|Read|Glob|Grep"])
             self.assertIn("guard_git.py", before["Bash|PowerShell"])
             self.assertIn("guard_egress.py", before["Bash|PowerShell"])
+            self.assertIn("guard_host.py", before["Bash|PowerShell"])
             self.assertIn("guard_role_scope.py", before["Write|Edit|MultiEdit"])
             self.assertIn("guard_role_gate.py", before["Agent|Task"])
             (output_matcher,) = commands("PostToolUse")

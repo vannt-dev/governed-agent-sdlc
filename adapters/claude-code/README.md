@@ -8,7 +8,7 @@ Generated role prompts point back to `core/roles/*.toml`. The adapter uses `uv r
 python` for portable hook execution and contains no user-specific absolute paths.
 
 Roles read `AGENTS.md` and whichever supported manifest location exists. Malformed hook input is
-denied instead of silently allowed. The generated `.claude/settings.json` registers five guards,
+denied instead of silently allowed. The generated `.claude/settings.json` registers six guards,
 which run before a tool:
 
 | Guard | Tools | Refuses |
@@ -16,6 +16,7 @@ which run before a tool:
 | `hooks/guard_credentials.py` | Bash, PowerShell, Read, Glob, Grep | reading credential files, credential stores, environment dumps |
 | `hooks/guard_git.py` | Bash, PowerShell | force pushes, direct pushes to a protected branch, destructive git commands, recursive deletes outside a named path in the workspace |
 | `hooks/guard_egress.py` | Bash, PowerShell | sending a local file or command output to a host not listed in `[egress] allowed_hosts` |
+| `hooks/guard_host.py` | Bash, PowerShell | stopping a system service, a reboot or shutdown, pruning containers or volumes, deleting cluster resources, destroying infrastructure, formatting or overwriting a disk, unless listed in `[host_commands] allowed` |
 | `hooks/guard_role_scope.py` | Write, Edit, MultiEdit | a role writing outside its grant; in a task file a non-owner may change only the completion evidence |
 | `hooks/guard_role_gate.py` | Agent, Task | spawning a role from an artifact that has not passed its gate in `core/policies/workflow.toml` |
 
@@ -87,6 +88,42 @@ unreadable manifest allows no host.
 
 Other ways to send data are not checked: `ssh host < file`, a script (`python -c ...`), a new git
 remote. Like the other guards, this one catches a mistake; it is not a sandbox.
+
+### What `guard_host.py` refuses
+
+An agent asked to fix one thing can take a whole machine down with it: a reboot, a stopped
+service, a pruned volume or an unmounted disk is felt by everything else on the machine, and a
+cluster or cloud resource by everyone who uses it. The host guard reads a command line the same
+way as `guard_git.py`, so `git commit -m "never reboot"` passes while `make; sudo reboot` and
+`bash -c "systemctl stop nginx"` are refused. The command given to `ssh host ...` is read too.
+
+| Refused | Passes |
+| --- | --- |
+| `systemctl stop`, `restart`, `disable`, `mask`, `kill`, `isolate`, `reboot`, `poweroff`; `service NAME stop` | `systemctl status`, `systemctl start`, `systemctl --user restart ...`, `service --status-all` |
+| `Stop-Service`, `Restart-Service`, `Set-Service -StartupType Disabled`, `sc stop`, `net stop` | `Get-Service`, `Start-Service`, any of these cmdlets with `-WhatIf` |
+| `reboot`, `shutdown`, `halt`, `poweroff`, `init 6`, `Restart-Computer`, `Stop-Computer` | `shutdown -c`, `shutdown /a` (they cancel one) |
+| `docker rm -f`, `docker system prune`, `docker volume rm`/`prune`, `podman system reset` | `docker ps`, `docker logs`, `docker rm` of a stopped container, `docker system df` |
+| `kubectl delete`, `kubectl drain`, `helm uninstall` | `kubectl get`, `kubectl apply`, a `--dry-run` delete or uninstall |
+| `terraform destroy`, `terraform apply -destroy` (and `tofu`) | `terraform plan -destroy` |
+| `mkfs*`, `mkswap`, `wipefs -a`, `dd of=/dev/...`, `fdisk`/`parted`/`sgdisk` that change a disk, `diskpart`, `format D:`, `Format-Volume`, `Clear-Disk` | `fdisk -l`, `parted /dev/sda print`, `dd of=disk.img`, `lsblk`, `df` |
+| `mount` of a device, `mount -a`, `umount` | `mount` alone, `mount -l`, `findmnt` |
+
+A refused command passes when the manifest lists it:
+
+```toml
+[host_commands]
+allowed = ["systemctl restart myapp", "docker volume prune *", "kubectl * delete pod *"]
+```
+
+An entry is compared with the command, `sudo` and the like taken off, word by word and ignoring
+case. `*` as a word stands for any number of words, and `*` or `?` inside a word for part of one:
+`systemctl restart myapp` allows that command only, not `systemctl restart myapp nginx`. An entry
+of `*` alone is ignored. A line that cannot be read is refused when it names one of these
+commands, and an unreadable manifest allows nothing.
+
+Not checked: a script file, aliases, a device written through a redirection (`> /dev/sda`),
+`docker compose down -v`, and remote shells other than `ssh`. This guard catches a mistake; it is
+not a sandbox.
 
 ### Secret-looking output
 
