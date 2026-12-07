@@ -73,18 +73,19 @@ agentkit doctor
 Upgrade an existing installation to this release:
 
 ```bash
-python -m pip install --upgrade governed-agent-sdlc==0.13.0
+python -m pip install --upgrade governed-agent-sdlc==0.14.0
 agentkit --version
 agentkit upgrade --dry-run
 agentkit upgrade
 agentkit doctor
 ```
 
-Version 0.13.0 adds an egress guard: a command that sends a local file or command output to a
-host (`curl -d @file`, `curl -T`, `scp`/`rsync` to a host, `Invoke-WebRequest -InFile`, `nc`) is
-refused unless the host is listed in `[egress] allowed_hosts`; plain requests and downloads pass.
-In Claude Code, a tool output that looks like it holds a secret also gets a warning to the agent.
-Run `agentkit upgrade` after upgrading the package so the new hooks are written, and commit them
+Version 0.14.0 adds a host guard: a command that stops or disables a system service, reboots or
+powers off the machine, removes running containers or container data, deletes cluster resources,
+destroys infrastructure or formats, partitions or unmounts a disk (`systemctl stop`, `reboot`,
+`docker system prune`, `kubectl delete`, `terraform destroy`, `mkfs`) is refused unless it is
+listed in `[host_commands] allowed`; read-only use, `--dry-run` and `-WhatIf` pass.
+Run `agentkit upgrade` after upgrading the package so the new hook is written, and commit it
 with `.agent/generated.json`. See [release notes](CHANGELOG.md) for the full changes.
 
 For local development:
