@@ -17,11 +17,13 @@ from __future__ import annotations
 import json
 import re
 import tomllib
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, TypeVar
 from urllib.parse import urlparse
+
+T = TypeVar("T")
 
 RISKS = ("high", "medium", "low")
 MAX_BYTES = 1024 * 1024
@@ -47,8 +49,20 @@ EXTENSION_DIRS = {
 CODE_SUFFIXES = frozenset({".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".py"})
 
 # Claude Code settings whose value is a command it runs.
-CLAUDE_COMMAND_KEYS = ("apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "otelHeadersHelper")
-CLAUDE_COMMAND_OBJECTS = ("statusLine", "fileSuggestion")
+CLAUDE_COMMAND_KEYS = (
+    "apiKeyHelper",
+    "awsAuthRefresh",
+    "awsCredentialExport",
+    "gcpAuthRefresh",
+    "otelHeadersHelper",
+    "processWrapper",
+)
+# Claude Code settings holding an object whose field names a command or program it runs.
+CLAUDE_COMMAND_OBJECTS = (
+    ("statusLine", "command"),
+    ("fileSuggestion", "command"),
+    ("policyHelper", "path"),
+)
 
 # Environment settings that send traffic elsewhere, trust another certificate or load code.
 REDIRECT_ENV = re.compile(
@@ -299,21 +313,45 @@ class _Scanner:
 
     # detectors
 
+    def guarded(self, name: str, fallback: T, detector: Callable[..., T], *args: Any) -> T:
+        """Run one detector; content that breaks it becomes a warning, not a crash."""
+        try:
+            return detector(*args)
+        except (ValueError, RecursionError, RuntimeError, OSError) as exc:
+            reason = "nested too deeply" if isinstance(exc, RecursionError) else str(exc)
+            self.warn(name, f"could not be scanned ({reason})")
+            return fallback
+
     def run(self) -> ScanResult:
         auto_all, auto_names = False, set[str]()
         for name in CLAUDE_SETTINGS:
-            everything, names = self.claude_settings(name)
+            everything, names = self.guarded(name, (False, set[str]()), self.claude_settings, name)
             auto_all, auto_names = auto_all or everything, auto_names | names
         for name in MCP_FILES:
-            self.mcp_file(name, auto_all if name == ".mcp.json" else False, auto_names)
-        self.hooks_file(".codex/hooks.json", "codex-hook", "Codex hook")
-        self.hooks_file(".agents/hooks.json", "antigravity-hook", "Antigravity hook")
-        self.codex_config(".codex/config.toml")
-        self.vscode_tasks(".vscode/tasks.json")
-        self.extensions()
-        self.git()
+            auto = auto_all if name == ".mcp.json" else False
+            self.guarded(name, None, self.mcp_file, name, auto, auto_names)
+        self.guarded(
+            ".codex/hooks.json",
+            None,
+            self.hooks_file,
+            ".codex/hooks.json",
+            "codex-hook",
+            "Codex hook",
+        )
+        self.guarded(
+            ".agents/hooks.json",
+            None,
+            self.hooks_file,
+            ".agents/hooks.json",
+            "antigravity-hook",
+            "Antigravity hook",
+        )
+        self.guarded(".codex/config.toml", None, self.codex_config, ".codex/config.toml")
+        self.guarded(".vscode/tasks.json", None, self.vscode_tasks, ".vscode/tasks.json")
+        self.guarded("agent extensions", None, self.extensions)
+        self.guarded(".git", None, self.git)
         for name in INSTRUCTION_FILES:
-            self.instructions(name)
+            self.guarded(name, None, self.instructions, name)
         order = {risk: index for index, risk in enumerate(RISKS)}
         self.result.findings.sort(key=lambda f: (order.get(f.risk, 9), f.file, f.line, f.detail))
         self.result.warnings.sort(key=lambda w: (w.file, w.message))
@@ -336,9 +374,9 @@ class _Scanner:
                     f"`{key}` runs this command when Claude Code needs it",
                     value,
                 )
-        for key in CLAUDE_COMMAND_OBJECTS:
+        for key, field_name in CLAUDE_COMMAND_OBJECTS:
             value = data.get(key)
-            command = value.get("command") if isinstance(value, dict) else None
+            command = value.get(field_name) if isinstance(value, dict) else None
             if isinstance(command, str) and command.strip():
                 self.add(
                     "high",
@@ -421,7 +459,8 @@ class _Scanner:
         if mode in ("bypassPermissions", "auto", "acceptEdits"):
             risk = {"bypassPermissions": "high", "auto": "medium", "acceptEdits": "low"}[mode]
             what = {
-                "bypassPermissions": "turns every permission prompt off",
+                "bypassPermissions": "turns every permission prompt off (where the Claude Code "
+                "version honours it from a project file)",
                 "auto": "lets a classifier approve actions instead of asking",
                 "acceptEdits": "accepts file edits without asking",
             }[mode]
@@ -511,9 +550,12 @@ class _Scanner:
                 risk, what = "medium", f"MCP server `{server}` runs a command once approved"
             self.add(risk, source.name, line_of(command, "command"), "mcp-server", what, detail)
         elif isinstance(url, str) and url.strip():
-            parsed = urlparse(url)
-            host = (parsed.hostname or "").lower()
-            plain = parsed.scheme == "http" and host not in ("localhost", "127.0.0.1", "::1")
+            try:
+                parsed = urlparse(url)
+                scheme, host = parsed.scheme, (parsed.hostname or "").lower()
+            except ValueError:  # a malformed address is still reported, as remote
+                scheme, host = url.partition(":")[0].lower(), ""
+            plain = scheme == "http" and host not in ("localhost", "127.0.0.1", "::1")
             risk = "high" if plain or auto else "medium"
             what = f"MCP server `{server}` connects to a remote URL" + (
                 " over plain HTTP" if plain else ""
