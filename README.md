@@ -46,7 +46,7 @@ grant an AI permission to approve, merge, release, or retrieve credentials.
 - A structured artifact lifecycle with explicit approval evidence and supersession.
 - A TOML project manifest for repository layout, profiles, commands, and protected areas.
 - A dependency-free Python CLI: `init`, `generate`, `update-hooks`, `upgrade`, `migrate`,
-  `validate`, `doctor`, and artifact commands.
+  `validate`, `doctor`, `trust-scan`, and artifact commands.
 - Governed review (`agentkit review evaluate|run|approve|status|recover|report|preview`): findings
   from OpenCodeReview (`ocr`), a host CLI or a mock provider are judged against the manifest's
   `[[policies]]`, with human approval records and append-only evidence under `.agent/runs/`
@@ -154,6 +154,48 @@ command, the CLI checks through `gh` that the review or comment URL is in this r
 written by a human collaborator, and records that login (`github:LOGIN`) as the approver. In a
 `github` project, `agentkit validate` rejects any approval not recorded that way; see
 [artifact approval verification](docs/cli.md#artifact-approval-verification).
+
+## Check a repository before you trust it
+
+A repository you clone can carry agent configuration that runs code, or takes the prompts away,
+as soon as an agent opens it. `agentkit trust-scan` lists it before you trust the folder:
+
+```bash
+git clone https://github.com/someone/project && cd project
+agentkit trust-scan            # a table: risk, file:line, what it does, the command or rule
+agentkit trust-scan --json     # the same as JSON, for scripts
+```
+
+It reads files only: it runs nothing it finds, starts no git command and follows no link out of
+the folder. It looks at:
+
+- Claude Code `.claude/settings.json` and `settings.local.json`: every hook command, `apiKeyHelper`
+  and other helper commands, `statusLine`, allow rules such as `Bash`, `Bash(*)`, `Bash(curl:*)`
+  or `WebFetch(*)`, `defaultMode: bypassPermissions`, `enableAllProjectMcpServers`, plugins, and
+  `env` entries that change a base URL, a proxy, trusted certificates or `NODE_OPTIONS`;
+- MCP servers in `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json` and `.gemini/settings.json`:
+  each command, an `npx`/`uvx`/`pnpm dlx`/`pipx run` package without an exact version, and remote
+  URLs;
+- Codex `.codex/config.toml` (`approval_policy = "never"`, `sandbox_mode = "danger-full-access"`,
+  network access, `notify`, model provider base URLs, `mcp_servers`) and `.codex/hooks.json`;
+- Antigravity `.agents/hooks.json`, Pi `.pi/extensions/` and OpenCode `.opencode/plugins/`;
+- `.vscode/tasks.json` tasks that run on `folderOpen`;
+- git: `core.hooksPath` pointing at hooks committed in the repository, a `core.fsmonitor` program
+  and hooks already installed in `.git/hooks`;
+- `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and `.github/copilot-instructions.md` lines that tell the
+  agent to pipe a download into a shell or to switch off its prompts, sandbox or guards. These are
+  guesses from a short pattern list, marked `?` in the table and `"confidence": "low"` in JSON.
+
+| Risk | Means |
+| --- | --- |
+| high | Runs code without asking anyone, takes the prompts or the sandbox away, sends traffic or credentials elsewhere, or runs a package version nobody pinned |
+| medium | Runs code once someone approves it, reaches the network or supplies credentials without a prompt; instruction-file lines |
+| low | Lets the agent change more without asking but runs no code: any file edit, more folders |
+
+It exits 0 when nothing is high and 1 when anything is, so a script can stop before it trusts the
+folder; a path that is not a folder exits 2. A file it cannot parse gives a warning and the rest is
+still scanned. A high item is not proof of harm: this project's own `.claude/settings.json` has
+high items, its guard hooks. Read each one and decide.
 
 ## Project manifest
 

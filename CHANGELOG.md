@@ -5,6 +5,19 @@ Versioning while its public interfaces remain alpha.
 
 ## [Unreleased]
 
+### Added
+
+- `agentkit trust-scan [path]` lists the agent configuration in a repository that runs code or
+  widens permissions as soon as an agent opens it, before you trust a clone: Claude Code hooks,
+  helper commands, broad allow rules, `bypassPermissions`, `enableAllProjectMcpServers` and base
+  URL overrides; MCP servers (unpinned `npx`/`uvx` packages, remote URLs); Codex
+  `approval_policy = "never"`, `danger-full-access`, `notify` and MCP servers; Codex, Antigravity,
+  Pi and OpenCode hooks and plugins; VS Code `folderOpen` tasks; git `core.hooksPath` and
+  `core.fsmonitor`; and risky lines in `AGENTS.md`/`CLAUDE.md` (low confidence). Each item has its
+  file and line, what it does and a risk. `--json` gives the same for scripts, and the command
+  exits 1 when any item is high. It only reads files and runs nothing it finds. See
+  [Check a repository before you trust it](README.md#check-a-repository-before-you-trust-it).
+
 ## [0.14.0] - 2026-12-07
 
 ### Upgrade notes

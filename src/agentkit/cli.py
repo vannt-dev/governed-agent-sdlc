@@ -37,6 +37,7 @@ from agentkit.generator import (
     update_hooks,
 )
 from agentkit.runs import EXIT_PROVIDER_ERROR, GateStatus
+from agentkit.trust_scan import render_text, scan
 from agentkit.upgrade import FAILING, HINTS, check_generated, upgrade_generated
 from agentkit.validator import validate_project
 
@@ -106,6 +107,21 @@ def build_parser() -> argparse.ArgumentParser:
     hooks.add_argument("path", nargs="?", default=".")
     hooks.add_argument("--dry-run", action="store_true")
     _add_format(hooks)
+
+    trust = sub.add_parser(
+        "trust-scan",
+        help="Before trusting a cloned repository, list the agent configuration in it that runs "
+        "code or widens permissions; exits 1 when any item is high risk",
+    )
+    trust.add_argument("path", nargs="?", default=".")
+    _add_format(trust)
+    trust.add_argument(
+        "--json",
+        dest="output_format",
+        action="store_const",
+        const="json",
+        help="Same as --format json",
+    )
 
     migrate = sub.add_parser("migrate", help="Safely migrate a project manifest schema")
     migrate.add_argument("path", nargs="?", default=".")
@@ -260,6 +276,13 @@ def main(argv: list[str] | None = None) -> int:
                 f"{len(changes['unchanged'])} unchanged.",
             )
             return 0
+        if args.command == "trust-scan":
+            result = scan(Path(args.path))
+            if args.output_format == "json":
+                print(json.dumps(result.as_dict(), sort_keys=True))
+            else:
+                print(render_text(result))
+            return 0 if result.ok else 1
         if args.command == "migrate":
             return _migrate(Path(args.path), args.to_version, args.dry_run, args.output_format)
         if args.command == "artifact" and args.artifact_command == "new":
