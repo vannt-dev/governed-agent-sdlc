@@ -9,6 +9,8 @@
 - `agentkit generate claude-code|codex|opencode|antigravity|pi [path] [--force] [--dry-run]`
 - `agentkit update-hooks [path] [--dry-run] [--format text|json]`
 - `agentkit migrate [path] [--to-version VERSION] [--dry-run]`
+- `agentkit trust-scan [path] [--json | --format text|json]` (lists agent configuration that runs
+  code or widens permissions; see [Check a repository before you trust it](../README.md#check-a-repository-before-you-trust-it))
 - `agentkit artifact new KIND SLUG [--path PATH]`
 - `agentkit artifact transition FILE TARGET [--approved-by ACTOR] [--evidence EVIDENCE] [--approval-mode local|github]`
 - `agentkit artifact list [--path PATH] [--format text|json]`
@@ -145,7 +147,7 @@ target versions instead of guessing at a rewrite.
 
 - `0`: command completed and validation found no errors.
 - `1`: validation completed with one or more project errors, `doctor` found a generated file
-  outdated or missing, or no command handler completed.
+  outdated or missing, `trust-scan` found a high-risk item, or no command handler completed.
 - `2`: invalid project configuration, artifact operation, filesystem operation, or unsupported
   migration prevented the command from completing.
 
