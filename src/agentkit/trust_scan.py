@@ -945,7 +945,26 @@ def _py_unpinned(args: list[str]) -> str | None:
     return None if EXACT_PY_VERSION.search(package) else package
 
 
-TRAILING_COMMA = re.compile(r"\s*(?://[^\n]*\n\s*|/\*.*?\*/\s*)*[}\]]", re.DOTALL)
+def _closes_next(text: str, index: int) -> bool:
+    """Whether the next token from `index`, past blanks and comments, ends an object or array."""
+    length = len(text)
+    while index < length:
+        char = text[index]
+        if char.isspace():
+            index += 1
+        elif text.startswith("//", index):
+            end = text.find("\n", index)
+            if end < 0:
+                return False
+            index = end + 1
+        elif text.startswith("/*", index):
+            end = text.find("*/", index + 2)
+            if end < 0:
+                return False
+            index = end + 2
+        else:
+            return char in "}]"
+    return False
 
 
 def _strip_jsonc(text: str) -> str:
@@ -979,7 +998,7 @@ def _strip_jsonc(text: str) -> str:
             index = stop
             continue
         elif char == ",":
-            if not TRAILING_COMMA.match(text, index + 1):
+            if not _closes_next(text, index + 1):
                 out.append(char)
         else:
             out.append(char)

