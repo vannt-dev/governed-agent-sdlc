@@ -5,6 +5,8 @@ Versioning while its public interfaces remain alpha.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-10
+
 ### Added
 
 - `agentkit trust-scan [path]` lists the agent configuration in a repository that runs code or
@@ -346,6 +348,7 @@ Versioning while its public interfaces remain alpha.
   deterministic safety hooks, cross-platform CI, GitHub Pages site, GitHub Release automation, and
   PyPI Trusted Publishing.
 
+[0.15.0]: https://github.com/vannt-dev/governed-agent-sdlc/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/vannt-dev/governed-agent-sdlc/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/vannt-dev/governed-agent-sdlc/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/vannt-dev/governed-agent-sdlc/compare/v0.11.0...v0.12.0
