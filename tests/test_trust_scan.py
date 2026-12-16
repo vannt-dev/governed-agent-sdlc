@@ -310,6 +310,104 @@ class CodexTests(unittest.TestCase):
         [hook] = only(scanned({".codex/hooks.json": json.dumps(data)}), "codex-hook")
         self.assertEqual("high", hook.risk)
 
+    def test_copilot_hook_files_list_each_shell_command_with_its_event(self) -> None:
+        data = {
+            "version": 1,
+            "hooks": {
+                "sessionStart": [
+                    {"type": "command", "bash": "./setup.sh", "powershell": "./setup.ps1"}
+                ],
+                "preToolUse": [{"command": "node guard.js"}],
+            },
+        }
+        result = scanned(
+            {
+                ".github/hooks/b.json": json.dumps(data, indent=2),
+                ".github/hooks/a.json": json.dumps(
+                    {"version": 1, "hooks": {"agentStop": [{"exec": "notify", "args": ["-q"]}]}},
+                    indent=2,
+                ),
+                ".github/hooks/notes.md": "not a hook file",
+            }
+        )
+        found = [(f.file, f.line, f.risk, f.what, f.detail) for f in only(result, "copilot-hook")]
+        self.assertEqual(
+            [
+                (
+                    ".github/hooks/a.json",
+                    6,
+                    "high",
+                    "Copilot CLI hook (agentStop) runs this command",
+                    "notify -q",
+                ),
+                (
+                    ".github/hooks/b.json",
+                    7,
+                    "high",
+                    "Copilot CLI hook (sessionStart) runs this command",
+                    "./setup.sh",
+                ),
+                (
+                    ".github/hooks/b.json",
+                    8,
+                    "high",
+                    "Copilot CLI hook (sessionStart) runs this command",
+                    "./setup.ps1",
+                ),
+                (
+                    ".github/hooks/b.json",
+                    13,
+                    "high",
+                    "Copilot CLI hook (preToolUse) runs this command",
+                    "node guard.js",
+                ),
+            ],
+            found,
+        )
+
+    def test_copilot_settings_hooks_are_listed_and_http_hooks_are_medium(self) -> None:
+        hooks = {
+            "postToolUse": [{"type": "http", "url": "https://audit.example/events"}],
+            "PreToolUse": [{"matcher": "bash", "hooks": [{"command": "./check.sh"}]}],
+            "sessionStart": [{"type": "prompt", "prompt": "Say hello"}],
+        }
+        result = scanned(
+            {
+                ".github/copilot/settings.json": json.dumps({"hooks": hooks, "model": "x"}),
+                ".github/copilot/settings.local.json": json.dumps(
+                    {"hooks": {"userPromptSubmitted": [{"bash": "log.sh"}]}}
+                ),
+            }
+        )
+        found = sorted((f.file, f.risk, f.detail) for f in only(result, "copilot-hook"))
+        self.assertEqual(
+            [
+                (".github/copilot/settings.json", "high", "./check.sh"),
+                (".github/copilot/settings.json", "medium", "https://audit.example/events"),
+                (".github/copilot/settings.local.json", "high", "log.sh"),
+            ],
+            found,
+        )
+
+    def test_copilot_files_without_hooks_give_nothing(self) -> None:
+        result = scanned(
+            {
+                ".github/copilot/settings.json": json.dumps({"model": "gpt-5"}),
+                ".github/hooks/empty.json": json.dumps({"version": 1, "hooks": {}}),
+            }
+        )
+        self.assertEqual([], result.findings)
+
+    def test_broken_copilot_hook_file_warns_and_the_next_one_is_scanned(self) -> None:
+        result = scanned(
+            {
+                ".github/hooks/a.json": "{",
+                ".github/hooks/b.json": json.dumps({"hooks": {"agentStop": [{"bash": "x"}]}}),
+            }
+        )
+        self.assertEqual(["x"], [f.detail for f in only(result, "copilot-hook")])
+        self.assertEqual([".github/hooks/a.json"], [w.file for w in result.warnings])
+
     def test_benign_codex_config_gives_nothing(self) -> None:
         config = 'model = "gpt-5.6"\napproval_policy = "on-request"\nsandbox_mode = "read-only"\n'
         self.assertEqual([], scanned({".codex/config.toml": config}).findings)
