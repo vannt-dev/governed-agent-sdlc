@@ -5,6 +5,13 @@ Versioning while its public interfaces remain alpha.
 
 ## [Unreleased]
 
+### Added
+
+- `agentkit trust-scan` lists GitHub Copilot CLI repository hooks: every `.github/hooks/*.json`
+  file and the `hooks` field of `.github/copilot/settings.json` and `settings.local.json`. Each
+  `bash`, `powershell`, `command` or `exec` command is high risk and each `http` hook is medium,
+  with its event, file and line, the same way `.codex/hooks.json` is listed.
+
 ## [0.15.0] - 2026-12-10
 
 ### Added

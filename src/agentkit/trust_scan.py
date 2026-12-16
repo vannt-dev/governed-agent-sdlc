@@ -29,6 +29,9 @@ RISKS = ("high", "medium", "low")
 MAX_BYTES = 1024 * 1024
 
 CLAUDE_SETTINGS = (".claude/settings.json", ".claude/settings.local.json")
+# Copilot CLI loads every `.github/hooks/*.json` file and the `hooks` field of these settings.
+COPILOT_HOOKS_DIR = ".github/hooks"
+COPILOT_SETTINGS = (".github/copilot/settings.json", ".github/copilot/settings.local.json")
 # MCP server files of Claude Code, Cursor and VS Code; Gemini CLI keeps them in its settings.
 MCP_FILES = (".mcp.json", ".cursor/mcp.json", ".vscode/mcp.json", ".gemini/settings.json")
 INSTRUCTION_FILES = (
@@ -346,6 +349,10 @@ class _Scanner:
             "antigravity-hook",
             "Antigravity hook",
         )
+        for name in self.copilot_hook_files():
+            self.guarded(name, None, self.copilot_hooks, name, True)
+        for name in COPILOT_SETTINGS:
+            self.guarded(name, None, self.copilot_hooks, name, False)
         self.guarded(".codex/config.toml", None, self.codex_config, ".codex/config.toml")
         self.guarded(".vscode/tasks.json", None, self.vscode_tasks, ".vscode/tasks.json")
         self.guarded("agent extensions", None, self.extensions)
@@ -483,8 +490,15 @@ class _Scanner:
                 ", ".join(str(item) for item in extra),
             )
 
-    def hook_commands(self, source: _Source, hooks: Any, kind: str, label: str) -> None:
-        for event, hook_type, value in _walk_hooks(hooks, "?"):
+    def hook_commands(
+        self,
+        source: _Source,
+        hooks: Any,
+        kind: str,
+        label: str,
+        walk: Callable[[Any, str], Iterator[tuple[str, str, str]]] | None = None,
+    ) -> None:
+        for event, hook_type, value in (walk or _walk_hooks)(hooks, "?"):
             if hook_type == "http":
                 self.add(
                     "medium",
@@ -495,10 +509,11 @@ class _Scanner:
                     value,
                 )
             else:
+                # A Copilot `exec` hook is shown with its `args`; find the program's own line.
                 self.add(
                     "high",
                     source.name,
-                    source.json_line(value),
+                    source.json_line(value, value.split(" ", 1)[0]),
                     kind,
                     f"{label} ({event}) runs this command",
                     value,
@@ -510,6 +525,25 @@ class _Scanner:
             return
         source, data = loaded
         self.hook_commands(source, data.get("hooks", data), kind, label)
+
+    def copilot_hook_files(self) -> list[str]:
+        folder = self.root / COPILOT_HOOKS_DIR
+        if not folder.is_dir():
+            return []
+        return [
+            f"{COPILOT_HOOKS_DIR}/{path.name}"
+            for path in sorted(folder.iterdir())
+            if path.suffix.lower() == ".json"
+        ]
+
+    def copilot_hooks(self, name: str, whole_file: bool) -> None:
+        """Hooks of a `.github/hooks/*.json` file, or the `hooks` field of Copilot settings."""
+        loaded = self.json(name)
+        if loaded is None or not isinstance(loaded[1], dict):
+            return
+        source, data = loaded
+        hooks = data.get("hooks", data if whole_file else None)
+        self.hook_commands(source, hooks, "copilot-hook", "Copilot CLI hook", _walk_copilot_hooks)
 
     def mcp_file(self, name: str, auto_all: bool, auto_names: set[str]) -> None:
         loaded = self.json(name)
@@ -843,6 +877,42 @@ def _walk_hooks(node: Any, event: str) -> Iterator[tuple[str, str, str]]:
         if isinstance(value, dict | list):
             inner = key if key[:1].isupper() else event
             yield from _walk_hooks(value, inner)
+
+
+COPILOT_COMMAND_KEYS = ("bash", "powershell", "command")
+
+
+def _walk_copilot_hooks(node: Any, event: str) -> Iterator[tuple[str, str, str]]:
+    """(event, type, command or URL) of each Copilot CLI hook: `{event: [entry, ...]}`."""
+    if not isinstance(node, dict):
+        return
+    for name, entries in node.items():
+        for entry in entries if isinstance(entries, list) else [entries]:
+            yield from _copilot_entry(entry, str(name))
+
+
+def _copilot_entry(entry: Any, event: str) -> Iterator[tuple[str, str, str]]:
+    if not isinstance(entry, dict):
+        return
+    kind = entry.get("type", "command")
+    if kind == "http" and isinstance(entry.get("url"), str):
+        yield event, "http", entry["url"]
+    elif kind == "command":
+        seen: set[str] = set()
+        for key in COPILOT_COMMAND_KEYS:
+            value = entry.get(key)
+            if isinstance(value, str) and value.strip() and value not in seen:
+                seen.add(value)
+                yield event, "command", value
+        program = entry.get("exec")
+        if isinstance(program, str) and program.strip():
+            args = entry.get("args")
+            words = [str(arg) for arg in args] if isinstance(args, list) else []
+            yield event, "command", " ".join([program, *words])
+    # Claude-style groups (`{"matcher": ..., "hooks": [...]}`) are read too, to be safe.
+    inner = entry.get("hooks")
+    for item in inner if isinstance(inner, list) else []:
+        yield from _copilot_entry(item, event)
 
 
 def _judge_allow_rule(rule: str) -> tuple[str, str] | None:

@@ -177,6 +177,10 @@ the folder. It looks at:
   URLs;
 - Codex `.codex/config.toml` (`approval_policy = "never"`, `sandbox_mode = "danger-full-access"`,
   network access, `notify`, model provider base URLs, `mcp_servers`) and `.codex/hooks.json`;
+- GitHub Copilot CLI hooks in `.github/hooks/*.json` and in the `hooks` field of
+  `.github/copilot/settings.json` and `settings.local.json`: each `bash`, `powershell`, `command`
+  or `exec` command, and `http` hook URLs (Copilot CLI also runs the `.claude/settings.json` hooks
+  listed above);
 - Antigravity `.agents/hooks.json`, Pi `.pi/extensions/` and OpenCode `.opencode/plugins/`;
 - `.vscode/tasks.json` tasks that run on `folderOpen`;
 - git: `core.hooksPath` pointing at hooks committed in the repository, a `core.fsmonitor` program
