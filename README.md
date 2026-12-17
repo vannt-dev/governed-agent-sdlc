@@ -73,18 +73,16 @@ agentkit doctor
 Upgrade an existing installation to this release:
 
 ```bash
-python -m pip install --upgrade governed-agent-sdlc==0.15.0
+python -m pip install --upgrade governed-agent-sdlc==0.16.0
 agentkit --version
 agentkit upgrade --dry-run
 agentkit upgrade
 agentkit doctor
 ```
 
-Version 0.15.0 adds `agentkit trust-scan [path]`: before you trust a clone, it lists the agent
-configuration that runs code or widens permissions as soon as an agent opens the repository
-(Claude Code hooks and allow rules, MCP servers, Codex, Antigravity, Pi and OpenCode hooks and
-plugins, VS Code `folderOpen` tasks, git `core.hooksPath` and `core.fsmonitor`), each with its file,
-line and risk, and exits 1 when any item is high. It only reads files. No `agentkit upgrade` is
+Version 0.16.0 makes `agentkit trust-scan` list GitHub Copilot CLI repository hooks too: every
+`.github/hooks/*.json` file and the `hooks` field of `.github/copilot/settings.json` and
+`settings.local.json`, each command with its event, file, line and risk. No `agentkit upgrade` is
 needed for it. See [release notes](CHANGELOG.md) for the full changes.
 
 For local development:
